@@ -310,7 +310,7 @@ MLflow_Lab4/
 │   └── walkthrough.ipynb  # the same steps, one cell at a time, with outputs
 ├── data/
 │   ├── new_patients.csv   # 114 unlabeled rows scored by src/predict.py
-│   └── sample_request.json# 2-row request body for curl
+│   └── sample_request.json   # 2-row request body for curl
 ├── requirements.txt
 ├── pytest.ini
 └── .gitignore             # mlflow.db, mlartifacts/, predictions/, .venv/
