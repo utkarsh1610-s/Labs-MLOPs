@@ -1,0 +1,11 @@
+# local environment
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+# MLflow tracking store and artifacts, recreated by `python -m src.pipeline`
+mlflow.db
+mlartifacts/
+mlruns/
+# batch inference output
+predictions/

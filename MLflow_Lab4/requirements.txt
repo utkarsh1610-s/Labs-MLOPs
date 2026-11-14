@@ -1,0 +1,10 @@
+# Tested with Python 3.13 on macOS (Apple Silicon)
+mlflow==3.18.0
+scikit-learn==1.9.1
+hyperopt==0.3.0
+pandas==3.1.1
+numpy==2.5.4
+matplotlib==3.11.2
+requests==2.34.2
+pytest==9.2.0
+ipykernel==7.4.0
