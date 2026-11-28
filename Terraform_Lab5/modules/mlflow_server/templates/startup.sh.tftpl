@@ -1,0 +1,71 @@
+#!/bin/bash
+# Rendered by Terraform (templatefile) and run by the VM as root on every boot.
+# Safe to re-run: each step is skipped if it was already done.
+set -euo pipefail
+log() { echo "mlflow-setup: $*"; }   # also shows up in the serial console log
+
+MLFLOW_VERSION="${mlflow_version}"
+BUCKET="${bucket}"
+PORT="${port}"
+EXTERNAL_IP="${external_ip}"
+
+# e2-micro has 1 GB of RAM; pip and MLflow need more than that, so add swap.
+if [ ! -f /swapfile ]; then
+  log "adding 2 GB swap"
+  fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+swapon /swapfile 2>/dev/null || true
+
+if ! /opt/mlflow/bin/mlflow --version 2>/dev/null | grep -q "$MLFLOW_VERSION"; then
+  log "installing MLflow $MLFLOW_VERSION"
+  apt-get update -q
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv
+  python3 -m venv /opt/mlflow
+  /opt/mlflow/bin/pip install -q --upgrade pip
+  /opt/mlflow/bin/pip install -q "mlflow==$MLFLOW_VERSION" google-cloud-storage
+fi
+
+id mlflow >/dev/null 2>&1 || useradd --system --home /var/lib/mlflow --create-home mlflow
+
+# Runs and the model registry go in SQLite on the VM; artifacts (models, plots)
+# go to the GCS bucket. --serve-artifacts makes the server proxy artifact
+# uploads/downloads, so clients need no GCP credentials.
+cat > /etc/systemd/system/mlflow.service <<EOF
+[Unit]
+Description=MLflow tracking server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mlflow
+WorkingDirectory=/var/lib/mlflow
+ExecStart=/opt/mlflow/bin/mlflow server \\
+  --host 0.0.0.0 --port $PORT --workers 1 \\
+  --backend-store-uri sqlite:////var/lib/mlflow/mlflow.db \\
+  --serve-artifacts --artifacts-destination gs://$BUCKET/mlartifacts \\
+  --allowed-hosts $EXTERNAL_IP,$EXTERNAL_IP:$PORT,localhost,localhost:$PORT \\
+  --cors-allowed-origins http://$EXTERNAL_IP:$PORT
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable mlflow
+systemctl restart mlflow
+log "started; waiting for health check"
+# On an e2-micro (shared vCPU, 1 GB RAM) MLflow can take several minutes to
+# start, longer if the CPU burst credits were used up by the install.
+for i in $(seq 1 120); do
+  if curl -sf "http://localhost:$PORT/health" >/dev/null; then
+    log "ready at http://$EXTERNAL_IP:$PORT"
+    exit 0
+  fi
+  sleep 5
+done
+log "MLflow did not become healthy within 10 minutes; last service log lines:"
+journalctl -u mlflow --no-pager -n 40 | sed 's/^/mlflow-setup: | /'
+exit 1

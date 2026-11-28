@@ -1,0 +1,16 @@
+# provider plugins, downloaded by `terraform init`
+.terraform/
+**/.terraform/
+
+# state can contain resource details; the main stack keeps it in GCS,
+# bootstrap keeps its own tiny state locally
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# your project id, IP and bucket name
+terraform.tfvars
+backend.hcl
+
+# .terraform.lock.hcl IS committed: it pins exact provider versions

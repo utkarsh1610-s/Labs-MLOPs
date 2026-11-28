@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+project_id = "your-gcp-project-id"
+
+# Your public IP with /32. Find it with: curl -s https://ifconfig.me
+allowed_cidrs = ["203.0.113.7/32"]
+
+# Optional overrides (defaults shown)
+# region         = "us-central1"
+# zone           = "us-central1-a"
+# machine_type   = "e2-micro"
+# mlflow_version = "3.18.0"
